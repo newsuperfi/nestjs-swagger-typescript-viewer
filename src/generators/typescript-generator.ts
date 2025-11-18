@@ -118,6 +118,15 @@ export class TypeScriptGenerator {
       if (schema.items?.$ref) {
         return `${schema.items.$ref.split("/").pop()}[]`;
       }
+
+      // items가 배열이지만 내부 items가 없는 경우
+      if (schema.items?.type === "array" && !schema.items.items) {
+        console.warn(
+          "Array items without type definition, defaulting to string[]"
+        );
+        return "string[]"; // 또는 'unknown[]'
+      }
+
       const itemType = schema.items
         ? this.getTypeScriptType(schema.items, allSchemas)
         : "any";
