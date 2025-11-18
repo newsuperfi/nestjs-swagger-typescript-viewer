@@ -1,6 +1,6 @@
 {
   "name": "@new_superfi/nestjs-swagger-typescript-viewer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "NestJS Swagger TypeScript interface viewer",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

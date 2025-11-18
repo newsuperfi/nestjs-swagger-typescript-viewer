@@ -3,6 +3,8 @@
 [![npm version](https://img.shields.io/npm/v/@new_superfi/nestjs-swagger-typescript-viewer.svg)](https://www.npmjs.com/package/@new_superfi/nestjs-swagger-typescript-viewer)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
+<img width="853" height="1250" alt="image" src="https://github.com/user-attachments/assets/5b639fae-1bd0-4e9f-8910-4bfd53efd5cf" />
+
 A library that adds TypeScript interface viewer functionality to NestJS Swagger UI. It automatically converts OpenAPI schemas to TypeScript interfaces, allowing you to view Request/Response types in TypeScript format within Swagger UI.
 
 ## Installation
