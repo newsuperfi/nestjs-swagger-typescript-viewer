@@ -11,6 +11,8 @@ A library that adds TypeScript interface viewer functionality to NestJS Swagger 
 npm install @new_superfi/nestjs-swagger-typescript-viewer
 # or
 yarn add @new_superfi/nestjs-swagger-typescript-viewer
+# or
+pnpm add @new_superfi/nestjs-swagger-typescript-viewer
 ```
 
 ### Peer Dependencies
@@ -140,6 +142,8 @@ NestJS Swagger UI에 TypeScript 인터페이스 뷰어 기능을 추가하는 �
 npm install @new_superfi/nestjs-swagger-typescript-viewer
 # 또는
 yarn add @new_superfi/nestjs-swagger-typescript-viewer
+# 또는
+pnpm add @new_superfi/nestjs-swagger-typescript-viewer
 ```
 
 ### Peer Dependencies
