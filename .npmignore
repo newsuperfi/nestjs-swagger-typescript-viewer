@@ -6,3 +6,5 @@ tsconfig.json
 tsconfig.lib.json
 .git
 .gitignore
+.DS_Store
+
