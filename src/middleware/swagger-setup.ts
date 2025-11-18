@@ -1,7 +1,7 @@
 import { INestApplication } from "@nestjs/common";
 import { OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
-import * as fs from "fs";
-import * as path from "path";
+import { readFileSync } from "fs";
+import { join } from "path";
 import { TypeScriptGenerator } from "../generators/typescript-generator";
 
 export interface SwaggerTypeScriptOptions {
@@ -12,80 +12,97 @@ export interface SwaggerTypeScriptOptions {
 
 export function setupSwaggerWithTypeScript(
   app: INestApplication,
-  apiPath: string,
+  path: string,
   document: OpenAPIObject,
-  options: SwaggerTypeScriptOptions = {}
+  options?: SwaggerTypeScriptOptions
 ): void {
-  // 정적 파일 경로 설정
-  const assetsPath = path.join(__dirname, "../assets");
-  const pluginJs = fs.readFileSync(
-    path.join(assetsPath, "swagger-typescript-plugin.js"),
-    "utf-8"
+  const generator = new TypeScriptGenerator();
+  const schemas = document.components?.schemas || {};
+
+  // TypeScript 인터페이스 맵 생성
+  const typeScriptMap: Record<string, any> = {};
+
+  Object.entries(document.paths || {}).forEach(
+    ([pathKey, pathItem]: [string, any]) => {
+      ["get", "post", "put", "patch", "delete"].forEach((method) => {
+        const operation = pathItem[method];
+        if (!operation) return;
+
+        const operationId = operation.operationId;
+        if (!operationId) return;
+
+        typeScriptMap[operationId] = {
+          request: null,
+          responses: {},
+        };
+
+        // Request Body TypeScript
+        if (operation.requestBody?.content?.["application/json"]?.schema) {
+          const schema =
+            operation.requestBody.content["application/json"].schema;
+          typeScriptMap[operationId].request = getTypeScriptFromSchema(
+            schema,
+            schemas,
+            generator
+          );
+        }
+
+        // 응답
+        Object.entries(operation.responses || {}).forEach(
+          ([statusCode, response]: [string, any]) => {
+            if (response.content?.["application/json"]?.schema) {
+              const schema = response.content["application/json"].schema;
+              typeScriptMap[operationId].responses[statusCode] =
+                getTypeScriptFromSchema(schema, schemas, generator);
+            }
+          }
+        );
+      });
+    }
   );
 
-  SwaggerModule.setup(apiPath, app, document, {
-    patchDocumentOnRequest: (req, res, doc: OpenAPIObject) => {
-      return patchDocumentWithTypeScript(doc);
-    },
-    customJs: "/swagger-typescript-plugin.js",
-    swaggerOptions: {
-      persistAuthorization: true,
-      ...options.swaggerOptions,
-    },
-    customCss: options.customCss,
-    customJsStr: pluginJs, // 인라인으로 주입
+  // 타입스크립트 데이터를 static 파일로 제공
+  app.use("/swagger-typescript-data.js", (req: any, res: any) => {
+    res.type("application/javascript");
+    res.send(
+      `window.__TYPESCRIPT_INTERFACES__ = ${JSON.stringify(
+        typeScriptMap,
+        null,
+        2
+      )};`
+    );
+  });
+
+  // Plugin JS 제공
+  const pluginPath = join(__dirname, "../assets/swagger-typescript-plugin.js");
+  const pluginScript = readFileSync(pluginPath, "utf-8");
+
+  app.use("/swagger-typescript-plugin.js", (req: any, res: any) => {
+    res.type("application/javascript");
+    res.send(pluginScript);
+  });
+
+  // Swagger UI 설정
+  SwaggerModule.setup(path, app, document, {
+    customJs: ["/swagger-typescript-data.js", "/swagger-typescript-plugin.js"],
+    ...options,
   });
 }
 
-function patchDocumentWithTypeScript(doc: OpenAPIObject): OpenAPIObject {
-  const generator = new TypeScriptGenerator();
-  const schemas = doc.components?.schemas || {};
+function getTypeScriptFromSchema(
+  schema: any,
+  allSchemas: any,
+  generator: TypeScriptGenerator
+): string {
+  if (schema.$ref) {
+    const schemaName = schema.$ref.split("/").pop();
+    return generator.generateFromSchema(schemaName, allSchemas);
+  }
 
-  // 스키마에 x-typescript 추가
-  Object.keys(schemas).forEach((schemaName) => {
-    const schema = schemas[schemaName];
-    const typescript = generator.generateFromSchema(schemaName, schemas);
-    schema["x-typescript"] = typescript;
-  });
+  if (schema.type === "array" && schema.items?.$ref) {
+    const schemaName = schema.items.$ref.split("/").pop();
+    return generator.generateFromSchema(schemaName, allSchemas);
+  }
 
-  // 엔드포인트별 요청/응답에 추가
-  Object.keys(doc.paths || {}).forEach((pathKey) => {
-    const pathItem = doc.paths![pathKey];
-
-    Object.keys(pathItem).forEach((method) => {
-      if (["get", "post", "put", "patch", "delete"].includes(method)) {
-        const operation = (pathItem as any)[method];
-
-        // Request Body
-        const requestSchema =
-          operation.requestBody?.content?.["application/json"]?.schema;
-        if (requestSchema?.$ref) {
-          const refName = requestSchema.$ref.split("/").pop();
-          if (refName && schemas[refName]) {
-            requestSchema["x-typescript"] = generator.generateFromSchema(
-              refName,
-              schemas
-            );
-          }
-        }
-
-        // Responses
-        Object.keys(operation.responses || {}).forEach((status) => {
-          const response = operation.responses[status];
-          const responseSchema = response.content?.["application/json"]?.schema;
-          if (responseSchema?.$ref) {
-            const refName = responseSchema.$ref.split("/").pop();
-            if (refName && schemas[refName]) {
-              responseSchema["x-typescript"] = generator.generateFromSchema(
-                refName,
-                schemas
-              );
-            }
-          }
-        });
-      }
-    });
-  });
-
-  return doc;
+  return "";
 }

@@ -36,19 +36,12 @@ export class TypeScriptGenerator {
 
     interfaces += "}\n";
 
-    // 참조된 스키마 처리
-    for (const [propName, propSchema] of Object.entries<any>(properties)) {
-      if (propSchema.$ref) {
-        const refName = propSchema.$ref.split("/").pop();
+    // 참조된 스키마들을 모두 수집하고 추가
+    const referencedSchemas = this.collectReferencedSchemas(schema, allSchemas);
+    for (const refName of referencedSchemas) {
+      if (!this.processedSchemas.has(refName)) {
         const refSchema = allSchemas[refName];
-        if (refSchema && !this.processedSchemas.has(refName)) {
-          interfaces +=
-            "\n" + this.generateInterface(refName, refSchema, allSchemas);
-        }
-      } else if (propSchema.type === "array" && propSchema.items?.$ref) {
-        const refName = propSchema.items.$ref.split("/").pop();
-        const refSchema = allSchemas[refName];
-        if (refSchema && !this.processedSchemas.has(refName)) {
+        if (refSchema) {
           interfaces +=
             "\n" + this.generateInterface(refName, refSchema, allSchemas);
         }
@@ -58,10 +51,65 @@ export class TypeScriptGenerator {
     return interfaces;
   }
 
+  private collectReferencedSchemas(
+    schema: any,
+    allSchemas: SchemaDefinitions
+  ): string[] {
+    const refs = new Set<string>();
+
+    const traverse = (obj: any) => {
+      if (!obj || typeof obj !== "object") return;
+
+      // $ref 처리
+      if (obj.$ref) {
+        const refName = obj.$ref.split("/").pop();
+        refs.add(refName);
+        // 참조된 스키마 내부도 재귀적으로 탐색
+        if (allSchemas[refName]) {
+          traverse(allSchemas[refName]);
+        }
+      }
+
+      // allOf 처리
+      if (obj.allOf) {
+        obj.allOf.forEach((item: any) => traverse(item));
+      }
+
+      // properties 처리
+      if (obj.properties) {
+        Object.values(obj.properties).forEach(traverse);
+      }
+
+      // items (array) 처리
+      if (obj.items) {
+        traverse(obj.items);
+      }
+
+      // additionalProperties 처리
+      if (obj.additionalProperties) {
+        traverse(obj.additionalProperties);
+      }
+    };
+
+    traverse(schema);
+    return Array.from(refs);
+  }
+
   private getTypeScriptType(
     schema: any,
     allSchemas: SchemaDefinitions
   ): string {
+    // allOf 처리
+    if (schema.allOf) {
+      if (schema.allOf[0]?.$ref) {
+        return schema.allOf[0].$ref.split("/").pop();
+      }
+      const types = schema.allOf
+        .map((s: any) => this.getTypeScriptType(s, allSchemas))
+        .filter((t: string) => t !== "any");
+      return types.length > 1 ? types.join(" & ") : types[0] || "any";
+    }
+
     if (schema.$ref) {
       return schema.$ref.split("/").pop();
     }
@@ -79,8 +127,10 @@ export class TypeScriptGenerator {
     if (schema.type === "object") {
       if (schema.properties) {
         let objectType = "{\n";
+        const required = schema.required || [];
+
         for (const [key, value] of Object.entries<any>(schema.properties)) {
-          const optional = schema.required?.includes(key) ? "" : "?";
+          const optional = required.includes(key) ? "" : "?";
           const type = this.getTypeScriptType(value, allSchemas);
           objectType += `    ${key}${optional}: ${type};\n`;
         }
