@@ -34,9 +34,87 @@ export function setupSwaggerWithTypeScript(
         typeScriptMap[operationId] = {
           request: null,
           responses: {},
+          query: null,
         };
 
-        // Request Body TypeScript
+        // Request Parameters
+        if (operation.parameters) {
+          const queryParams = operation.parameters.filter(
+            (p: any) => p.in === "query"
+          );
+
+          if (queryParams.length > 0) {
+            const querySchema = {
+              type: "object",
+              properties: {} as Record<string, any>,
+              required: [] as string[],
+            };
+
+            queryParams.forEach((p: any) => {
+              querySchema.properties[p.name] = p.schema || { type: "any" };
+              if (p.required) {
+                querySchema.required.push(p.name);
+              }
+            });
+
+            let foundSchemaName = null;
+            const queryKeys = Object.keys(querySchema.properties)
+              .sort()
+              .join(",");
+
+            for (const [name, schema] of Object.entries(schemas)) {
+              if (
+                (schema as any).type === "object" &&
+                (schema as any).properties
+              ) {
+                const schemaKeys = Object.keys((schema as any).properties)
+                  .sort()
+                  .join(",");
+                if (queryKeys === schemaKeys) {
+                  foundSchemaName = name;
+                  break;
+                }
+              }
+            }
+
+            let finalSchemaName: string;
+
+            if (foundSchemaName) {
+              finalSchemaName = foundSchemaName;
+            } else {
+              const parts = operationId.split("_");
+
+              if (parts.length === 2) {
+                const [controllerName, methodName] = parts;
+
+                const cleanController = controllerName.replace(
+                  "Controller",
+                  ""
+                );
+
+                const cleanMethod =
+                  methodName.charAt(0).toUpperCase() + methodName.slice(1);
+
+                finalSchemaName = `${cleanController}${cleanMethod}Query`;
+              } else {
+                const cleanName = operationId
+                  .replace(/Controller/g, "")
+                  .replace(/_/g, "")
+                  .replace(/V\d+/, "");
+                finalSchemaName = `${cleanName}Query`;
+              }
+
+              schemas[finalSchemaName] = querySchema;
+            }
+
+            typeScriptMap[operationId].query = generator.generateFromSchema(
+              finalSchemaName,
+              schemas
+            );
+          }
+        }
+
+        // Request Body
         if (operation.requestBody?.content?.["application/json"]?.schema) {
           const schema =
             operation.requestBody.content["application/json"].schema;

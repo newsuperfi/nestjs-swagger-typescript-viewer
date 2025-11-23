@@ -30,6 +30,21 @@
       const tsData = typescriptData[actualOperationId];
       if (!tsData) return;
 
+      if (tsData.query) {
+        const paramContainer = operation.querySelector(".parameters-container");
+
+        const paramSection = paramContainer
+          ? paramContainer.closest(".opblock-section")
+          : null;
+
+        if (
+          paramSection &&
+          !paramSection.querySelector(".typescript-query-toggle")
+        ) {
+          addButtonToParameters(paramSection, tsData.query);
+        }
+      }
+
       if (tsData.request) {
         const requestBody = operation.querySelector(
           ".opblock-section-request-body"
@@ -179,6 +194,77 @@
     });
 
     return container;
+  }
+
+  function addButtonToParameters(section, code) {
+    if (section.querySelector(".typescript-query-toggle")) return;
+
+    const header = section.querySelector(".opblock-section-header");
+    const tabHeader = section.querySelector(".tab-header");
+
+    if (!header || !tabHeader) return;
+
+    const tabItem = document.createElement("div");
+    tabItem.className = "tab-item";
+
+    tabItem.style.display = "flex";
+    tabItem.style.alignItems = "center";
+    tabItem.style.marginLeft = "10px";
+    tabItem.style.padding = "0";
+    tabItem.style.cursor = "pointer";
+
+    const btn = document.createElement("button");
+    btn.className = "tablinks typescript-query-toggle";
+    btn.textContent = "TS Interface";
+
+    btn.style.border = "none";
+    btn.style.background = "none";
+    btn.style.color = "#3b4151";
+    btn.style.fontFamily = "sans-serif";
+    btn.style.fontSize = "12px";
+    btn.style.fontWeight = "700";
+    btn.style.cursor = "pointer";
+    btn.style.padding = "0";
+    btn.style.outline = "none";
+    btn.style.lineHeight = "1";
+
+    btn.onmouseover = () => {
+      if (!btn.classList.contains("active")) btn.style.color = "#000";
+    };
+    btn.onmouseout = () => {
+      if (!btn.classList.contains("active")) btn.style.color = "#3b4151";
+    };
+
+    tabItem.appendChild(btn);
+    tabHeader.appendChild(tabItem);
+
+    const tsContent = document.createElement("div");
+    tsContent.className = "typescript-query-content";
+    tsContent.style.display = "none";
+    tsContent.style.padding = "0";
+    tsContent.style.marginBottom = "10px";
+
+    const codeContainer = createTypeScriptDisplay(code);
+    codeContainer.style.padding = "10px";
+    tsContent.appendChild(codeContainer);
+
+    header.parentNode.insertBefore(tsContent, header.nextSibling);
+
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const isHidden = tsContent.style.display === "none";
+      tsContent.style.display = isHidden ? "block" : "none";
+
+      if (isHidden) {
+        btn.classList.add("active");
+        btn.style.color = "#000";
+      } else {
+        btn.classList.remove("active");
+        btn.style.color = "#3b4151";
+      }
+    });
   }
 
   function addButtonToRequest(section, code) {
