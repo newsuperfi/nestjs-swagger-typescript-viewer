@@ -12,10 +12,18 @@
 
     const operations = document.querySelectorAll(".opblock");
 
+    const knownOperationIds = Object.keys(typescriptData).sort(
+      (a, b) => b.length - a.length
+    );
+
     operations.forEach((operation) => {
-      const opId = operation.id;
-      const match = opId.match(/([A-Z][a-zA-Z0-9]*Controller_[a-zA-Z0-9]+)$/);
-      const actualOperationId = match ? match[1] : null;
+      const opId = operation.id; // 예: operations-User-UserController_create
+
+      // DOM ID가 "operations-{tag}-{operationId}" 형태이므로,
+      // knownOperationId가 opId의 끝부분과 일치하는지 확인
+      const actualOperationId = knownOperationIds.find(
+        (key) => opId.endsWith(`-${key}`) || opId === key
+      );
 
       if (!actualOperationId) return;
 
