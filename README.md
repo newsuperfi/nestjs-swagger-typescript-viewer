@@ -276,4 +276,4 @@ Contributions are welcome! Please contribute through issue reports or Pull Reque
 
 MIT License
 
-Copyright (c) 2024 new_superfi
+Copyright (c) 2025 new_superfi
