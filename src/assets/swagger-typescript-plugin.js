@@ -53,7 +53,8 @@
                 );
                 if (
                   responseRow &&
-                  !responseRow.querySelector(".typescript-response-toggle")
+                  !responseRow.querySelector(".typescript-response-toggle") &&
+                  !responseRow.classList.contains("ts-pending") // 이 조건 추가됨!
                 ) {
                   addButtonToResponse(responseRow, typescript, statusCode);
                 }
@@ -237,15 +238,26 @@
   }
 
   function addButtonToResponse(row, code, status) {
+    row.classList.add("ts-pending"); // Lock
+
     setTimeout(() => {
       const desc = row.querySelector(".response-col_description");
-      if (!desc) return;
+      if (!desc) {
+        row.classList.remove("ts-pending");
+        return;
+      }
 
       const modelExample = desc.querySelector(".model-example");
       if (!modelExample) return;
 
       const tabList = modelExample.querySelector("ul.tab");
       if (!tabList) return;
+
+      // Double Check
+      if (tabList.querySelector(".typescript-response-toggle")) {
+        row.classList.remove("ts-pending");
+        return;
+      }
 
       const tsTab = document.createElement("li");
       tsTab.className = "tabitem";
@@ -294,6 +306,8 @@
         tsBtn.classList.add("active");
         tsContent.style.display = "block";
       });
+
+      row.classList.remove("ts-pending"); // Unlock
     }, 500);
   }
 
